@@ -1,12 +1,15 @@
 mod anonymize;
 mod config;
+mod github;
 mod protocols;
 mod rate_limit;
 mod routes;
+mod scheduler;
 mod state;
 mod util;
 
 use std::sync::Arc;
+use std::time::Duration;
 
 use axum::Router;
 use tokio::net::TcpListener;
@@ -37,6 +40,14 @@ async fn main() {
 
     // SSH 擬似サービスを起動
     protocols::ssh::spawn(state.clone());
+
+    // GitHub 公開バッチを起動
+    let publisher = github::publisher_from_config(&config);
+    scheduler::spawn(
+        state.clone(),
+        publisher,
+        Duration::from_secs(config.publish_interval_secs),
+    );
 
     let app = routes::build(state.clone());
 

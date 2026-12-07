@@ -12,6 +12,14 @@ pub struct Config {
     pub salt: String,
     /// 外部から見た本編のベース URL
     pub base_url: String,
+    /// GitHub 公開用トークン（任意）
+    pub github_token: Option<String>,
+    /// GitHub リポジトリ所有者（任意）
+    pub github_owner: Option<String>,
+    /// GitHub リポジトリ名（任意）
+    pub github_repo: Option<String>,
+    /// 公開バッチの実行間隔（秒）
+    pub publish_interval_secs: u64,
 }
 
 impl Config {
@@ -23,6 +31,13 @@ impl Config {
             .map_err(|_| "HONEYPOT_SALT が未設定です".to_string())?;
         let base_url = env::var("HONEYPOT_BASE_URL")
             .unwrap_or_else(|_| format!("http://localhost:{main_port}"));
+        let github_token = env::var("GITHUB_TOKEN").ok();
+        let github_owner = env::var("GITHUB_OWNER").ok();
+        let github_repo = env::var("GITHUB_REPO").ok();
+        let publish_interval_secs = env::var("HONEYPOT_PUBLISH_INTERVAL_SECS")
+            .ok()
+            .and_then(|v| v.parse().ok())
+            .unwrap_or(6 * 3600);
 
         Ok(Self {
             main_port,
@@ -30,6 +45,10 @@ impl Config {
             ssh_port,
             salt,
             base_url,
+            github_token,
+            github_owner,
+            github_repo,
+            publish_interval_secs,
         })
     }
 }
