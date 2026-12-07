@@ -22,6 +22,10 @@ pub struct Config {
     pub publish_interval_secs: u64,
     /// 観察用 /stats のアクセストークン（未設定なら /stats は無効）
     pub stats_token: Option<String>,
+    /// レート制限のウィンドウ内で許可する最大リクエスト数
+    pub rate_limit_max: usize,
+    /// レート制限のウィンドウ長（秒）
+    pub rate_limit_window_secs: u64,
 }
 
 impl Config {
@@ -43,6 +47,8 @@ impl Config {
         let stats_token = env::var("HONEYPOT_STATS_TOKEN")
             .ok()
             .filter(|s| !s.is_empty());
+        let rate_limit_max = env_usize("HONEYPOT_RATE_LIMIT_MAX", 10);
+        let rate_limit_window_secs = env_u64("HONEYPOT_RATE_LIMIT_WINDOW_SECS", 60);
 
         Ok(Self {
             main_port,
@@ -55,11 +61,27 @@ impl Config {
             github_repo,
             publish_interval_secs,
             stats_token,
+            rate_limit_max,
+            rate_limit_window_secs,
         })
     }
 }
 
 fn env_u16(key: &str, default: u16) -> u16 {
+    env::var(key)
+        .ok()
+        .and_then(|v| v.parse().ok())
+        .unwrap_or(default)
+}
+
+fn env_u64(key: &str, default: u64) -> u64 {
+    env::var(key)
+        .ok()
+        .and_then(|v| v.parse().ok())
+        .unwrap_or(default)
+}
+
+fn env_usize(key: &str, default: usize) -> usize {
     env::var(key)
         .ok()
         .and_then(|v| v.parse().ok())

@@ -51,9 +51,13 @@ pub struct AppState {
 
 impl AppState {
     pub fn new(config: Arc<Config>) -> Self {
+        let limiter = RateLimiter::new(
+            config.rate_limit_max,
+            Duration::from_secs(config.rate_limit_window_secs),
+        );
         Self {
             config,
-            limiter: Arc::new(RateLimiter::new(10, Duration::from_secs(60))),
+            limiter: Arc::new(limiter),
             probes: Arc::new(Mutex::new(Vec::new())),
             submissions: Arc::new(Mutex::new(Vec::new())),
             sessions: Arc::new(Mutex::new(HashMap::new())),
