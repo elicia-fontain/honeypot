@@ -1,6 +1,7 @@
 mod anonymize;
 mod config;
 mod protocols;
+mod rate_limit;
 mod routes;
 mod state;
 mod util;

@@ -82,7 +82,7 @@ pub async fn submit(
 fn render_challenge(sid: &str, stage: u32) -> String {
     let cumulative: u32 = (1..=stage).sum();
     AUTH_HTML
-        .replace("{{sid}}", sid)
+        .replace("{{sid}}", &crate::util::escape_html(sid))
         .replace("{{stage}}", &stage.to_string())
         .replace("{{cumulative}}", &cumulative.to_string())
 }

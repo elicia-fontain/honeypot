@@ -1,12 +1,14 @@
 use std::collections::HashMap;
 use std::sync::Arc;
+use std::time::Duration;
 
 use tokio::sync::Mutex;
 
 use crate::config::Config;
+use crate::rate_limit::RateLimiter;
 
 /// 擬似ポートへの接続記録
-#[derive(Debug, Clone)]
+#[derive(Debug, Clone, serde::Serialize)]
 pub struct ProbeEvent {
     pub port: u16,
     pub ip_hash: String,
@@ -15,7 +17,7 @@ pub struct ProbeEvent {
 }
 
 /// 認証チャレンジへの提出内容
-#[derive(Debug, Clone)]
+#[derive(Debug, Clone, serde::Serialize)]
 pub struct Submission {
     pub session_id: String,
     pub ip_hash: String,
@@ -28,7 +30,7 @@ pub struct Submission {
 }
 
 /// 認証チャレンジのセッション
-#[derive(Debug, Clone)]
+#[derive(Debug, Clone, serde::Serialize)]
 pub struct Session {
     pub id: String,
     pub ip_hash: String,
@@ -41,6 +43,7 @@ pub struct Session {
 #[derive(Clone)]
 pub struct AppState {
     pub config: Arc<Config>,
+    pub limiter: Arc<RateLimiter>,
     pub probes: Arc<Mutex<Vec<ProbeEvent>>>,
     pub submissions: Arc<Mutex<Vec<Submission>>>,
     pub sessions: Arc<Mutex<HashMap<String, Session>>>,
@@ -50,6 +53,7 @@ impl AppState {
     pub fn new(config: Arc<Config>) -> Self {
         Self {
             config,
+            limiter: Arc::new(RateLimiter::new(10, Duration::from_secs(60))),
             probes: Arc::new(Mutex::new(Vec::new())),
             submissions: Arc::new(Mutex::new(Vec::new())),
             sessions: Arc::new(Mutex::new(HashMap::new())),

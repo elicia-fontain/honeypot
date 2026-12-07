@@ -44,5 +44,5 @@ pub async fn panel(
         });
     }
 
-    Html(PANEL_HTML.replace("{{sid}}", &sid))
+    Html(PANEL_HTML.replace("{{sid}}", &crate::util::escape_html(&sid)))
 }
