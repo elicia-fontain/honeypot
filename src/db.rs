@@ -52,13 +52,30 @@ impl Db {
     /// 指定パスで DB を開き、スキーマを初期化する。
     /// 親ディレクトリが無ければ作成する。
     pub fn open(path: &str) -> rusqlite::Result<Self> {
+        let mut created_dir = false;
         if let Some(parent) = Path::new(path).parent() {
-            if !parent.as_os_str().is_empty() {
+            if !parent.as_os_str().is_empty() && !parent.exists() {
                 std::fs::create_dir_all(parent)
                     .map_err(|e| rusqlite::Error::ToSqlConversionFailure(Box::new(e)))?;
+                created_dir = true;
             }
         }
         let conn = Connection::open(path)?;
+        // 提出内容を含むため、DB は所有者のみ読み書きできるようにする。
+        #[cfg(unix)]
+        {
+            use std::os::unix::fs::PermissionsExt;
+            for suffix in ["", "-wal", "-shm"] {
+                let mut file = path.to_string();
+                file.push_str(suffix);
+                std::fs::set_permissions(&file, std::fs::Permissions::from_mode(0o600)).ok();
+            }
+            if created_dir {
+                if let Some(parent) = Path::new(path).parent() {
+                    std::fs::set_permissions(parent, std::fs::Permissions::from_mode(0o700)).ok();
+                }
+            }
+        }
         // 書き込みと読み取りが並行しても待たされにくい設定にする。
         conn.pragma_update(None, "journal_mode", "WAL")?;
         conn.pragma_update(None, "synchronous", "NORMAL")?;
