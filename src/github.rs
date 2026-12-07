@@ -104,8 +104,10 @@ fn base64_encode(input: &str) -> String {
 
 fn base64_decode(input: &str) -> String {
     use base64::Engine;
+    // GitHub Contents API は base64 の content に改行を挟むため、すべての空白を除去する
+    let cleaned: String = input.chars().filter(|c| !c.is_whitespace()).collect();
     let bytes = base64::engine::general_purpose::STANDARD
-        .decode(input.trim())
+        .decode(cleaned)
         .unwrap_or_default();
     String::from_utf8_lossy(&bytes).to_string()
 }
