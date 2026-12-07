@@ -64,7 +64,17 @@ async fn handle(state: AppState, mut socket: TcpStream, ip: String) -> std::io::
             payload: truncate(&payload, 2048),
             timestamp: now(),
         };
-        state.probes.lock().await.push(event);
+        state.probes.lock().await.push(event.clone());
+
+        if let Some(db) = state.db.clone() {
+            tokio::task::spawn_blocking(move || {
+                if let Err(e) = db.insert_probe(&event) {
+                    tracing::warn!("probe persist failed: {e}");
+                }
+            })
+            .await
+            .ok();
+        }
     }
 
     // 相手を長時間拘束しないよう、短時間で切断する

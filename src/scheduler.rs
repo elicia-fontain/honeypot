@@ -36,6 +36,16 @@ async fn publish_pending(state: &AppState, publisher: &Option<GithubPublisher>) 
             {
                 Ok(()) => {
                     tracing::info!("published {} submission(s) to {path}", submissions.len());
+                    let ids: Vec<i64> = submissions.iter().filter_map(|s| s.db_id).collect();
+                    if let Some(db) = state.db.clone() {
+                        tokio::task::spawn_blocking(move || {
+                            if let Err(e) = db.mark_published(&ids) {
+                                tracing::warn!("mark_published failed: {e}");
+                            }
+                        })
+                        .await
+                        .ok();
+                    }
                 }
                 Err(e) => {
                     tracing::warn!("GitHub publish failed: {e}");

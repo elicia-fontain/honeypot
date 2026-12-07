@@ -1,5 +1,6 @@
 mod anonymize;
 mod config;
+mod db;
 mod github;
 mod protocols;
 mod rate_limit;
@@ -43,7 +44,24 @@ async fn main() {
         }
     };
 
-    let state = AppState::new(config.clone());
+    let db = match config.db_path.as_deref() {
+        Some(path) => match db::Db::open(path) {
+            Ok(db) => {
+                tracing::info!("SQLite persistence enabled: {path}");
+                Some(db)
+            }
+            Err(e) => {
+                tracing::warn!("SQLite open failed ({path}): {e}; continuing without persistence");
+                None
+            }
+        },
+        None => {
+            tracing::info!("SQLite persistence disabled");
+            None
+        }
+    };
+
+    let state = AppState::new(config.clone(), db).await;
 
     // SSH 擬似サービスを起動
     protocols::ssh::spawn(state.clone());

@@ -1,5 +1,8 @@
 use std::env;
 
+/// SQLite 永続化ファイルの既定パス。systemd の StateDirectory と対応する。
+const DEFAULT_DB_PATH: &str = "/var/lib/honeypot/honeypot.db";
+
 #[derive(Debug, Clone)]
 pub struct Config {
     /// 本編 HTTP の待ち受けポート
@@ -26,6 +29,8 @@ pub struct Config {
     pub rate_limit_max: usize,
     /// レート制限のウィンドウ長（秒）
     pub rate_limit_window_secs: u64,
+    /// SQLite 永続化ファイルのパス（None ならメモリのみ）
+    pub db_path: Option<String>,
 }
 
 impl Config {
@@ -47,8 +52,20 @@ impl Config {
         let stats_token = env::var("HONEYPOT_STATS_TOKEN")
             .ok()
             .filter(|s| !s.is_empty());
-        let rate_limit_max = env_usize("HONEYPOT_RATE_LIMIT_MAX", 10);
-        let rate_limit_window_secs = env_u64("HONEYPOT_RATE_LIMIT_WINDOW_SECS", 60);
+        let rate_limit_max = env_usize("HONEYPOT_RATE_LIMIT_MAX", 50);
+        let rate_limit_window_secs = env_u64("HONEYPOT_RATE_LIMIT_WINDOW_SECS", 300);
+        // 空文字または "off" で永続化を無効化できる。
+        let db_path = match env::var("HONEYPOT_DB_PATH") {
+            Ok(v) => {
+                let v = v.trim().to_string();
+                if v.is_empty() || v.eq_ignore_ascii_case("off") {
+                    None
+                } else {
+                    Some(v)
+                }
+            }
+            Err(_) => Some(DEFAULT_DB_PATH.to_string()),
+        };
 
         Ok(Self {
             main_port,
@@ -63,6 +80,7 @@ impl Config {
             stats_token,
             rate_limit_max,
             rate_limit_window_secs,
+            db_path,
         })
     }
 }

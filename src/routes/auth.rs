@@ -46,7 +46,8 @@ pub async fn submit(
     let timestamp = now();
     let stage = form.stage.clamp(1, MAX_STAGE);
 
-    let submission = Submission {
+    let mut submission = Submission {
+        db_id: None,
         session_id: form.sid.clone(),
         ip_hash: hash(&state.config.salt, &ip),
         user_agent: ua.clone(),
@@ -56,9 +57,17 @@ pub async fn submit(
         char_count: form.history.chars().count(),
         timestamp: timestamp.clone(),
     };
+    if let Some(db) = state.db.clone() {
+        let snapshot = submission.clone();
+        match tokio::task::spawn_blocking(move || db.insert_submission(&snapshot)).await {
+            Ok(Ok(id)) => submission.db_id = Some(id),
+            Ok(Err(e)) => tracing::warn!("submission persist failed: {e}"),
+            Err(e) => tracing::warn!("submission persist task failed: {e}"),
+        }
+    }
     state.submissions.lock().await.push(submission);
 
-    {
+    let session = {
         let mut sessions = state.sessions.lock().await;
         let entry = sessions.entry(form.sid.clone()).or_insert_with(|| Session {
             id: form.sid.clone(),
@@ -70,6 +79,16 @@ pub async fn submit(
         });
         entry.stage = stage;
         entry.updated_at = timestamp;
+        entry.clone()
+    };
+    if let Some(db) = state.db.clone() {
+        tokio::task::spawn_blocking(move || {
+            if let Err(e) = db.upsert_session(&session) {
+                tracing::warn!("session persist failed: {e}");
+            }
+        })
+        .await
+        .ok();
     }
 
     if stage >= MAX_STAGE {
