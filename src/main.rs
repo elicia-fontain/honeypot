@@ -11,11 +11,18 @@ mod util;
 use std::sync::Arc;
 use std::time::Duration;
 
+use axum::extract::ConnectInfo;
 use axum::Router;
+use hyper_util::rt::{TokioExecutor, TokioIo, TokioTimer};
+use hyper_util::server::conn::auto;
 use tokio::net::TcpListener;
+use tower::ServiceExt;
 
 use crate::config::Config;
 use crate::state::AppState;
+
+/// ヘッダー受信の最大待ち時間（Slowloris 対策）。
+const HEADER_READ_TIMEOUT: Duration = Duration::from_secs(10);
 
 #[tokio::main]
 async fn main() {
@@ -72,8 +79,32 @@ fn spawn_http(app: Router, addr: String) {
             }
         };
         tracing::info!("HTTP listening on {addr}");
-        if let Err(e) = axum::serve(listener, app).await {
-            tracing::error!("HTTP serve error on {addr}: {e}");
+        loop {
+            let (stream, peer) = match listener.accept().await {
+                Ok(v) => v,
+                Err(e) => {
+                    tracing::error!("accept error on {addr}: {e}");
+                    continue;
+                }
+            };
+            let app = app.clone();
+            let addr_task = addr.clone();
+            tokio::spawn(async move {
+                let io = TokioIo::new(stream);
+                let service = hyper::service::service_fn(move |mut req| {
+                    // 接続元 IP を注入し、レート制限で実 IP を利用できるようにする
+                    req.extensions_mut().insert(ConnectInfo(peer));
+                    app.clone().oneshot(req)
+                });
+                let mut builder = auto::Builder::new(TokioExecutor::new());
+                builder
+                    .http1()
+                    .timer(TokioTimer::new())
+                    .header_read_timeout(Some(HEADER_READ_TIMEOUT));
+                if let Err(e) = builder.serve_connection(io, service).await {
+                    tracing::debug!("connection error on {addr_task}: {e}");
+                }
+            });
         }
     });
 }

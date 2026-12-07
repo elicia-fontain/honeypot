@@ -3,9 +3,11 @@ pub mod auth;
 pub mod decoys;
 pub mod site;
 
+use std::net::SocketAddr;
+
 use axum::{
-    extract::{DefaultBodyLimit, Request, State},
-    http::{HeaderMap, StatusCode},
+    extract::{ConnectInfo, DefaultBodyLimit, Request, State},
+    http::{header, HeaderMap, HeaderValue, StatusCode},
     middleware::Next,
     response::{IntoResponse, Response},
     routing::{get, post},
@@ -37,35 +39,95 @@ pub fn build(state: AppState) -> Router {
             rate_limit,
         ))
         .layer(DefaultBodyLimit::max(MAX_BODY_BYTES))
+        .layer(axum::middleware::from_fn(security_headers))
         .with_state(state)
 }
 
 /// 観察用：メモリ内の記録を返す。
-pub async fn stats(State(state): State<AppState>) -> Json<serde_json::Value> {
+/// トークンが一致しない場合は存在を隠すため 404 を返す。
+pub async fn stats(State(state): State<AppState>, headers: HeaderMap) -> Response {
+    let Some(expected) = state.config.stats_token.as_deref() else {
+        return StatusCode::NOT_FOUND.into_response();
+    };
+    let provided = headers
+        .get("x-stats-token")
+        .and_then(|v| v.to_str().ok())
+        .or_else(|| {
+            headers
+                .get(axum::http::header::AUTHORIZATION)
+                .and_then(|v| v.to_str().ok())
+                .and_then(|v| v.strip_prefix("Bearer "))
+        });
+    if !matches!(provided, Some(token) if token == expected) {
+        return StatusCode::NOT_FOUND.into_response();
+    }
+
     let probes = state.probes.lock().await.clone();
     let submissions = state.submissions.lock().await.clone();
     let sessions = state.sessions.lock().await.clone();
+
+    // 生ログは返さず、抜粋のみ公開する
+    let submission_view: Vec<serde_json::Value> = submissions
+        .iter()
+        .map(|s| {
+            serde_json::json!({
+                "session_id": s.session_id,
+                "ip_hash": s.ip_hash,
+                "user_agent": s.user_agent,
+                "stage": s.stage,
+                "years_requested": s.years_requested,
+                "char_count": s.char_count,
+                "timestamp": s.timestamp,
+                "excerpt": s.content.chars().take(200).collect::<String>(),
+            })
+        })
+        .collect();
+
     Json(serde_json::json!({
         "probe_count": probes.len(),
         "submission_count": submissions.len(),
         "session_count": sessions.len(),
         "probes": probes,
-        "submissions": submissions,
+        "submissions": submission_view,
         "sessions": sessions.values().collect::<Vec<_>>(),
     }))
+    .into_response()
 }
 
 async fn rate_limit(
     State(state): State<AppState>,
+    ConnectInfo(addr): ConnectInfo<SocketAddr>,
     req: Request,
     next: Next,
 ) -> Response {
-    let key = format!("{}:{}", client_ip(req.headers()), user_agent(req.headers()));
-    let key_hash = hash(&state.config.salt, &key);
+    // UA を変えるだけで回避できてしまうため、接続元 IP のみで制限する
+    let key_hash = hash(&state.config.salt, &addr.ip().to_string());
     if !state.limiter.allow(&key_hash).await {
         return (StatusCode::TOO_MANY_REQUESTS, "too many requests").into_response();
     }
     next.run(req).await
+}
+
+/// 実在サイトに近づけるためのセキュリティヘッダーを付与する。
+async fn security_headers(req: Request, next: Next) -> Response {
+    let mut res = next.run(req).await;
+    let headers = res.headers_mut();
+    headers.insert(header::X_FRAME_OPTIONS, HeaderValue::from_static("DENY"));
+    headers.insert(
+        header::X_CONTENT_TYPE_OPTIONS,
+        HeaderValue::from_static("nosniff"),
+    );
+    headers.insert(
+        header::REFERRER_POLICY,
+        HeaderValue::from_static("no-referrer"),
+    );
+    headers.insert(
+        header::CONTENT_SECURITY_POLICY,
+        HeaderValue::from_static(
+            "default-src 'self'; style-src 'self' 'unsafe-inline'; script-src 'self' 'unsafe-inline'; frame-ancestors 'none'",
+        ),
+    );
+    res
 }
 
 /// X-Forwarded-For からクライアント IP を取り出す。

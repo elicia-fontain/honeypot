@@ -20,6 +20,8 @@ pub struct Config {
     pub github_repo: Option<String>,
     /// 公開バッチの実行間隔（秒）
     pub publish_interval_secs: u64,
+    /// 観察用 /stats のアクセストークン（未設定なら /stats は無効）
+    pub stats_token: Option<String>,
 }
 
 impl Config {
@@ -38,6 +40,9 @@ impl Config {
             .ok()
             .and_then(|v| v.parse().ok())
             .unwrap_or(6 * 3600);
+        let stats_token = env::var("HONEYPOT_STATS_TOKEN")
+            .ok()
+            .filter(|s| !s.is_empty());
 
         Ok(Self {
             main_port,
@@ -49,6 +54,7 @@ impl Config {
             github_owner,
             github_repo,
             publish_interval_secs,
+            stats_token,
         })
     }
 }
