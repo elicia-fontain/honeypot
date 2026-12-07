@@ -1,0 +1,30 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <title>Orion Dynamics — Control Panel</title>
+  <link rel="stylesheet" href="/style.css">
+</head>
+<body>
+  <main class="panel wide">
+    <h1>Control Panel</h1>
+    <p class="ok">Access granted. Session <code>{{sid}}</code></p>
+
+    <section>
+      <h2>Systems</h2>
+      <table>
+        <tr><th>Corridor</th><th>Status</th></tr>
+        <tr><td>Earth–Luna</td><td class="ok">Nominal</td></tr>
+        <tr><td>Luna–Mars</td><td class="ok">Nominal</td></tr>
+        <tr><td>Mars–Belt</td><td class="warn">Degraded</td></tr>
+      </table>
+    </section>
+
+    <section>
+      <h2>Restricted Archive</h2>
+      <p>Full administrative control requires final authentication.</p>
+      <a class="button" href="/admin/auth?sid={{sid}}&amp;stage=1">Begin final authentication</a>
+    </section>
+  </main>
+</body>
+</html>

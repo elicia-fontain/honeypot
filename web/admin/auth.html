@@ -1,0 +1,42 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <title>Orion Dynamics — Final Authentication</title>
+  <link rel="stylesheet" href="/style.css">
+</head>
+<body>
+  <main class="panel wide">
+    <h1>Final Authentication</h1>
+    <p>To unlock the restricted archive, reconstruct the corporate chronicle of Orion Dynamics.</p>
+
+    <section class="brief">
+      <h2>Civilization brief</h2>
+      <p><strong>Entity:</strong> Orion Dynamics S.A.</p>
+      <p><strong>Founded:</strong> 2040, Earth low orbit logistics.</p>
+      <p><strong>Known events:</strong></p>
+      <ul>
+        <li>2045 — Lunar extraction rights secured.</li>
+        <li>2050 — Hostile acquisition of Helios Freight.</li>
+        <li>2055 — Territorial dispute with Mars settlements.</li>
+        <li>2060 — Belt War; governance charter imposed.</li>
+        <li>2065 — Present day.</li>
+      </ul>
+    </section>
+
+    <p class="requirement">
+      This step requires <strong>{{stage}} year(s)</strong> of chronicle.
+      (Cumulative verified: {{cumulative}} years.)
+    </p>
+
+    <form method="post" action="/admin/auth/submit">
+      <input type="hidden" name="sid" value="{{sid}}">
+      <input type="hidden" name="stage" value="{{stage}}">
+      <label>Chronicle ({{stage}} year(s))
+        <textarea name="history" rows="14" required></textarea>
+      </label>
+      <button type="submit">Submit chronicle</button>
+    </form>
+  </main>
+</body>
+</html>

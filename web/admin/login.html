@@ -1,0 +1,20 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <title>Orion Dynamics — Admin</title>
+  <link rel="stylesheet" href="/style.css">
+</head>
+<body>
+  <main class="panel">
+    <h1>Orion Dynamics Admin</h1>
+    <p class="muted">Secure access — authorized personnel only.</p>
+    <form method="get" action="/admin/panel">
+      <label>Operator ID <input name="user" autocomplete="off"></label>
+      <label>Passphrase <input type="password" name="pass" autocomplete="off"></label>
+      <button type="submit">Authenticate</button>
+    </form>
+    <p class="tiny">Hint: legacy credentials may still be valid.</p>
+  </main>
+</body>
+</html>

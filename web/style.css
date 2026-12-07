@@ -1,0 +1,137 @@
+:root {
+  --bg: #0b1020;
+  --panel: #141a2e;
+  --text: #e8ecf5;
+  --muted: #8b94ad;
+  --accent: #4c8dff;
+  --ok: #2fbf71;
+  --warn: #e0a83c;
+  --border: #2a3350;
+}
+
+* { box-sizing: border-box; }
+
+body {
+  margin: 0;
+  font-family: "Segoe UI", system-ui, sans-serif;
+  background: var(--bg);
+  color: var(--text);
+  line-height: 1.6;
+}
+
+header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 16px 32px;
+  border-bottom: 1px solid var(--border);
+}
+
+.brand {
+  font-weight: 700;
+  letter-spacing: 0.08em;
+}
+
+nav a {
+  color: var(--muted);
+  text-decoration: none;
+  margin-left: 20px;
+}
+
+nav a:hover { color: var(--accent); }
+
+main {
+  max-width: 820px;
+  margin: 0 auto;
+  padding: 48px 24px;
+}
+
+.hero h1 { font-size: 2rem; }
+
+.muted { color: var(--muted); }
+.tiny { font-size: 0.8rem; color: var(--muted); }
+.ok { color: var(--ok); }
+.warn { color: var(--warn); }
+
+.panel {
+  max-width: 720px;
+  margin: 40px auto;
+  padding: 32px;
+  background: var(--panel);
+  border: 1px solid var(--border);
+  border-radius: 10px;
+}
+
+.panel.wide { max-width: 860px; }
+
+label {
+  display: block;
+  margin: 16px 0 6px;
+  font-size: 0.9rem;
+}
+
+input, textarea {
+  width: 100%;
+  padding: 10px 12px;
+  background: #0d1322;
+  color: var(--text);
+  border: 1px solid var(--border);
+  border-radius: 6px;
+  font: inherit;
+}
+
+button, .button {
+  display: inline-block;
+  margin-top: 18px;
+  padding: 10px 20px;
+  background: var(--accent);
+  color: #fff;
+  border: none;
+  border-radius: 6px;
+  cursor: pointer;
+  text-decoration: none;
+}
+
+button:hover, .button:hover { filter: brightness(1.1); }
+
+table {
+  width: 100%;
+  border-collapse: collapse;
+  margin: 12px 0;
+}
+
+th, td {
+  text-align: left;
+  padding: 8px 10px;
+  border-bottom: 1px solid var(--border);
+}
+
+code {
+  background: #0d1322;
+  padding: 2px 6px;
+  border-radius: 4px;
+}
+
+.brief {
+  background: #0d1322;
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  padding: 16px;
+}
+
+.requirement {
+  margin: 18px 0;
+  padding: 12px 16px;
+  border-left: 3px solid var(--warn);
+  background: #1a1f2e;
+}
+
+footer {
+  max-width: 820px;
+  margin: 0 auto;
+  padding: 24px;
+  color: var(--muted);
+  font-size: 0.85rem;
+  display: flex;
+  justify-content: space-between;
+}

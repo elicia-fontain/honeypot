@@ -1,0 +1,10 @@
+User-agent: *
+Disallow: /.env
+Disallow: /.git/config
+Disallow: /config.php
+Disallow: /backup.sql
+Disallow: /admin/login.php
+Disallow: /admin/panel
+
+# NOTE: 上記は機密情報を含むため、自動アクセスを禁じます。
+# Internal reminder: rotate credentials after the Belt audit.
