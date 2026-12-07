@@ -5,7 +5,7 @@ title: 年代記
 
 ハニーポットが観測した探査と投稿の記録じゃ。
 
-{% assign entries = site.pages | where_exp: "item", "item.path contains 'docs/'" | sort: "path" | reverse %}
+{% assign entries = site.pages | sort: "path" | reverse %}
 {% for entry in entries %}
 {% unless entry.name == "index.md" %}
 - [{{ entry.name | remove: ".md" }}]({{ entry.url | relative_url }})
