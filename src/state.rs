@@ -10,6 +10,10 @@ use crate::rate_limit::RateLimiter;
 
 /// 起動時に復元するプローブ記録の上限。
 const MAX_RESTORED_PROBES: usize = 1_000;
+/// メモリ上に保持するプローブ記録の上限。超えた分は古いものから捨てる。
+const MAX_IN_MEMORY_PROBES: usize = 5_000;
+/// SSH 認証試行を IP ごとに記録する上限（1 時間あたり）。
+const SSH_RECORD_MAX_PER_HOUR: usize = 120;
 
 /// 擬似ポートへの接続記録
 #[derive(Debug, Clone, serde::Serialize)]
@@ -52,6 +56,8 @@ pub struct AppState {
     pub config: Arc<Config>,
     pub limiter: Arc<RateLimiter>,
     pub probes: Arc<Mutex<Vec<ProbeEvent>>>,
+    /// SSH 認証試行の記録回数を IP 単位で制限する（DB 肥大防止）
+    pub ssh_record_limiter: Arc<RateLimiter>,
     pub submissions: Arc<Mutex<Vec<Submission>>>,
     pub sessions: Arc<Mutex<HashMap<String, Session>>>,
     /// SQLite 永続化（無効時は None）
@@ -64,9 +70,12 @@ impl AppState {
             config.rate_limit_max,
             Duration::from_secs(config.rate_limit_window_secs),
         );
+        let ssh_record_limiter =
+            RateLimiter::new(SSH_RECORD_MAX_PER_HOUR, Duration::from_secs(3600));
         let state = Self {
             config,
             limiter: Arc::new(limiter),
+            ssh_record_limiter: Arc::new(ssh_record_limiter),
             probes: Arc::new(Mutex::new(Vec::new())),
             submissions: Arc::new(Mutex::new(Vec::new())),
             sessions: Arc::new(Mutex::new(HashMap::new())),
@@ -106,5 +115,27 @@ impl AppState {
         }
 
         state
+    }
+
+    /// プローブをメモリへ追加し、永続化が有効なら SQLite にも保存する。
+    ///
+    /// メモリ上の件数は上限で頭切りし、観測用 /stats の応答が肥大しないようにする。
+    pub async fn record_probe(&self, event: ProbeEvent) {
+        {
+            let mut probes = self.probes.lock().await;
+            probes.push(event.clone());
+            if probes.len() > MAX_IN_MEMORY_PROBES {
+                let excess = probes.len() - MAX_IN_MEMORY_PROBES;
+                probes.drain(..excess);
+            }
+        }
+
+        if let Some(db) = self.db.clone() {
+            match tokio::task::spawn_blocking(move || db.insert_probe(&event)).await {
+                Ok(Ok(())) => {}
+                Ok(Err(e)) => tracing::warn!("probe persist failed: {e}"),
+                Err(e) => tracing::warn!("probe persist task failed: {e}"),
+            }
+        }
     }
 }

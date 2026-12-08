@@ -2,6 +2,8 @@ use std::env;
 
 /// SQLite 永続化ファイルの既定パス。systemd の StateDirectory と対応する。
 const DEFAULT_DB_PATH: &str = "/var/lib/honeypot/honeypot.db";
+/// SSH 擬似サービスのホスト鍵の既定パス。deploy.sh が初回に生成する。
+const DEFAULT_SSH_HOST_KEY_PATH: &str = "/var/lib/honeypot/ssh_host_ed25519_key";
 
 #[derive(Debug, Clone)]
 pub struct Config {
@@ -11,6 +13,8 @@ pub struct Config {
     pub http_probe_port: u16,
     /// SSH 擬似サービスの待ち受けポート
     pub ssh_port: u16,
+    /// SSH 擬似サービスのホスト鍵（OpenSSH 形式）のパス
+    pub ssh_host_key_path: String,
     /// IP などのハッシュ用ソルト（必須）
     pub salt: String,
     /// 外部から見た本編のベース URL
@@ -38,6 +42,11 @@ impl Config {
         let main_port = env_u16("HONEYPOT_MAIN_PORT", 3001);
         let http_probe_port = env_u16("HONEYPOT_HTTP_PROBE_PORT", 8080);
         let ssh_port = env_u16("HONEYPOT_SSH_PORT", 2222);
+        let ssh_host_key_path = env::var("HONEYPOT_SSH_HOST_KEY_PATH")
+            .ok()
+            .map(|v| v.trim().to_string())
+            .filter(|v| !v.is_empty())
+            .unwrap_or_else(|| DEFAULT_SSH_HOST_KEY_PATH.to_string());
         let salt = env::var("HONEYPOT_SALT")
             .map_err(|_| "HONEYPOT_SALT が未設定です".to_string())?;
         let base_url = env::var("HONEYPOT_BASE_URL")
@@ -71,6 +80,7 @@ impl Config {
             main_port,
             http_probe_port,
             ssh_port,
+            ssh_host_key_path,
             salt,
             base_url,
             github_token,

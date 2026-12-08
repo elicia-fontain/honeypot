@@ -21,3 +21,4 @@ hyper = { version = "1", features = ["http1", "server"] }
 hyper-util = { version = "0.1", features = ["server", "server-auto", "tokio"] }
 tower = { version = "0.5", features = ["util"] }
 rusqlite = { version = "0.43.0", features = ["bundled"] }
+russh = { version = "0.66.1", default-features = false, features = ["ring", "flate2", "cipher-aes-cbc", "cipher-aes-ctr", "cipher-aes-gcm", "kex-dh", "kex-ecdh", "key-ecdsa", "key-rsa", "key-encryption", "hash-sha1"] }

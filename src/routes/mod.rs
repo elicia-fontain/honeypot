@@ -83,15 +83,39 @@ pub async fn stats(State(state): State<AppState>, headers: HeaderMap) -> Respons
         })
         .collect();
 
+    let probe_view: Vec<serde_json::Value> = probes.iter().map(probe_view).collect();
+
     Json(serde_json::json!({
         "probe_count": probes.len(),
         "submission_count": submissions.len(),
         "session_count": sessions.len(),
-        "probes": probes,
+        "probes": probe_view,
         "submissions": submission_view,
         "sessions": sessions.values().collect::<Vec<_>>(),
     }))
     .into_response()
+}
+
+/// /stats 用にプローブを整形する。取り込んだパスワードは伏せ、DB にのみ残す。
+fn probe_view(probe: &crate::state::ProbeEvent) -> serde_json::Value {
+    let mut payload: serde_json::Value = match serde_json::from_str(&probe.payload) {
+        Ok(value) => value,
+        Err(_) => serde_json::Value::String(probe.payload.clone()),
+    };
+    if let Some(object) = payload.as_object_mut() {
+        if object.get("kind").and_then(|v| v.as_str()) == Some("auth_password") {
+            object.insert(
+                "password".to_string(),
+                serde_json::Value::String("***".to_string()),
+            );
+        }
+    }
+    serde_json::json!({
+        "port": probe.port,
+        "ip_hash": probe.ip_hash,
+        "payload": payload,
+        "timestamp": probe.timestamp,
+    })
 }
 
 async fn rate_limit(
@@ -148,4 +172,35 @@ pub fn user_agent(headers: &HeaderMap) -> String {
         .and_then(|v| v.to_str().ok())
         .unwrap_or("")
         .to_string()
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn stats_redacts_captured_password() {
+        let probe = crate::state::ProbeEvent {
+            port: 2222,
+            ip_hash: "hash".to_string(),
+            payload: r#"{"kind":"auth_password","user":"root","password":"secret"}"#.to_string(),
+            timestamp: "2026-01-01T00:00:00Z".to_string(),
+        };
+        let view = probe_view(&probe);
+        assert_eq!(view["payload"]["kind"], "auth_password");
+        assert_eq!(view["payload"]["user"], "root");
+        assert_eq!(view["payload"]["password"], "***");
+    }
+
+    #[test]
+    fn stats_keeps_non_json_payload() {
+        let probe = crate::state::ProbeEvent {
+            port: 2222,
+            ip_hash: "hash".to_string(),
+            payload: "SSH-2.0-Go".to_string(),
+            timestamp: "2026-01-01T00:00:00Z".to_string(),
+        };
+        let view = probe_view(&probe);
+        assert_eq!(view["payload"], "SSH-2.0-Go");
+    }
 }
