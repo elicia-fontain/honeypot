@@ -28,14 +28,17 @@ const MAX_PAYLOAD_BYTES: usize = 2048;
 /// 鍵交換を最後まで通すため、辞書攻撃や公開鍵認証の試行まで観測できる。
 /// 認証はすべて拒否し、成功させることはない。
 pub fn spawn(state: AppState) {
-    tokio::spawn(async move {
-        if let Err(e) = run(state).await {
-            tracing::error!("SSH decoy stopped: {e}");
-        }
-    });
+    for port in state.config.ssh_ports.clone() {
+        let state = state.clone();
+        tokio::spawn(async move {
+            if let Err(e) = run(state, port).await {
+                tracing::error!("SSH decoy on :{port} stopped: {e}");
+            }
+        });
+    }
 }
 
-async fn run(state: AppState) -> Result<(), Box<dyn std::error::Error + Send + Sync>> {
+async fn run(state: AppState, port: u16) -> Result<(), Box<dyn std::error::Error + Send + Sync>> {
     let key_path = state.config.ssh_host_key_path.clone();
     let key_bytes = std::fs::read(&key_path).map_err(|e| {
         format!("SSH ホスト鍵を読めません ({key_path}): {e}。deploy.sh で生成してください")
@@ -53,16 +56,17 @@ async fn run(state: AppState) -> Result<(), Box<dyn std::error::Error + Send + S
         ..Default::default()
     });
 
-    let addr = format!("0.0.0.0:{}", state.config.ssh_port);
+    let addr = format!("0.0.0.0:{port}");
     tracing::info!("SSH decoy listening on {addr} (auth attempts are recorded)");
 
-    let mut server = DecoyServer { state };
+    let mut server = DecoyServer { state, port };
     server.run_on_address(config, addr).await?;
     Ok(())
 }
 
 struct DecoyServer {
     state: AppState,
+    port: u16,
 }
 
 impl Server for DecoyServer {
@@ -75,6 +79,7 @@ impl Server for DecoyServer {
         DecoySession {
             state: self.state.clone(),
             ip_hash: hash(&self.state.config.salt, &ip),
+            port: self.port,
             key_recorded: false,
         }
     }
@@ -88,6 +93,8 @@ impl Server for DecoyServer {
 struct DecoySession {
     state: AppState,
     ip_hash: String,
+    /// このハンドラが待ち受けているポート（記録に残す）
+    port: u16,
     /// 同一接続で公開鍵の提示を二重記録しないためのフラグ。
     key_recorded: bool,
 }
@@ -100,7 +107,7 @@ impl DecoySession {
             return;
         }
         let event = ProbeEvent {
-            port: self.state.config.ssh_port,
+            port: self.port,
             ip_hash: self.ip_hash.clone(),
             payload: build_payload(kind, fields),
             timestamp: now(),
