@@ -119,5 +119,5 @@ powershell -NoProfile -ExecutionPolicy Bypass -File .attack\status.ps1 -Open
 - ローカルの管理スクリプトは `HONEYPOT_SUDO_PASS` などの
   環境変数から受け取る。
 - 過去のコミットに sudo パスワードが含まれていた。
-  現在の HEAD からは除去済みだが、履歴には残るため、
-  パスワードをローテーションするまで漏えい済みとして扱う。
+  2026-12-09 にローテーション済み。新しい値はリポジトリ外で管理する。
+  履歴には旧値が残るため、漏えい済みとして扱う。
