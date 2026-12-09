@@ -79,3 +79,45 @@ ListenStream=[::]:22222
   `auth_password`（`root`、`sysadmin`）が記録された。
 - 従来の sshd ログでは `Invalid user` のみでパスワード試行が
   観測できなかったが、囮に置き換えることで認証試行を取得できる。
+
+## ログの見方（OpenSSH 10 以降）
+
+- セッション単位のログは `sshd-session` プロセスから出る。
+  `journalctl _COMM=sshd` では 0 件になるため、
+  `journalctl _COMM=sshd-session` または `journalctl -u ssh` を使う。
+- `sshd -T` の `port` は設定ファイル上の値（22）を返す。
+  実際の待ち受けは `ssh.socket` の drop-in で 22222 になっており、
+  `ss -ltnp` で確認する。
+- sshd のログには接続先の待ち受けポート番号が含まれない。
+  `grep 22222 /var/log/auth.log` で接続を抽出することはできない。
+  22222 は sshd 専用なので、`sshd-session` の
+  `Invalid user` / `Accepted publickey` がそのまま管理ポートの記録になる。
+- パスワード認証は無効のため、`Failed password` は 0 件のまま。
+  試行は `Invalid user` と `Connection closed ... [preauth]` で確認する。
+
+## ローカル統計ダッシュボード
+
+`/stats` のスナップショットを手元で見るための補助ツールは、
+リポジトリの外（作業ディレクトリ直下の `.attack/`）に置いている。
+
+```powershell
+powershell -NoProfile -ExecutionPolicy Bypass -File .attack\status.ps1
+powershell -NoProfile -ExecutionPolicy Bypass -File .attack\status.ps1 -Open
+```
+
+- 出力は `.attack/dashboard.html`。公開ページではなく、ローカル表示専用。
+- トークンは `HONEYPOT_STATS_TOKEN` 環境変数、または
+  `.attack/.stats_token` から読む。HTML には埋め込まない。
+- `.attack/.stats_token` は `.gitignore` 対象。リポジトリに追加しない。
+- 外部公開する場合は、別途認証と TLS を付ける。
+
+## 認証情報の扱い
+
+- sudo パスワード、GitHub トークン、stats トークンを
+  スクリプトやリポジトリに直接書かない。
+- サーバー側は `/opt/honeypot/honeypot.env`（`chmod 600`）に置く。
+- ローカルの管理スクリプトは `HONEYPOT_SUDO_PASS` などの
+  環境変数から受け取る。
+- 過去のコミットに sudo パスワードが含まれていた。
+  現在の HEAD からは除去済みだが、履歴には残るため、
+  パスワードをローテーションするまで漏えい済みとして扱う。
